@@ -50,8 +50,8 @@ public class CloseCurrentVisitDispositionAction implements DispositionAction {
 		if (visitDomainWrapper.isActive()) {
 			Date mostRecentEncounterDatetime = visitDomainWrapper.getMostRecentEncounter().getEncounterDatetime();
 			
-			if (!GeneralUtils.midnightOf(GeneralUtils.dateOrNow(mostRecentEncounterDatetime))
-			        .after(GeneralUtils.midnightOf(GeneralUtils.dateOrNow(encounterDomainWrapper.getEncounterDatetime())))) {
+			if (!GeneralUtils.midnightOf(GeneralUtils.getCurrentDateIfNull(mostRecentEncounterDatetime)).after(
+			    GeneralUtils.midnightOf(GeneralUtils.getCurrentDateIfNull(encounterDomainWrapper.getEncounterDatetime())))) {
 				visitDomainWrapper.closeOnLastEncounterDatetime();
 				visitService.saveVisit(visitDomainWrapper.getVisit());
 			}

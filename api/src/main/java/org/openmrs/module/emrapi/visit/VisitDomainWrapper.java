@@ -582,8 +582,8 @@ public class VisitDomainWrapper implements DomainWrapper {
 	}
 	
 	private static int minutesUntilNow(Date date) {
-		return Math.toIntExact(
-		    ChronoUnit.MINUTES.between(Instant.ofEpochMilli(GeneralUtils.dateOrNow(date).getTime()), Instant.now()));
+		return Math.toIntExact(ChronoUnit.MINUTES
+		        .between(Instant.ofEpochMilli(GeneralUtils.getCurrentDateIfNull(date).getTime()), Instant.now()));
 	}
 	
 	public Date getStartDatetime() {

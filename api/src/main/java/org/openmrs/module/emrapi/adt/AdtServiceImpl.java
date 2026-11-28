@@ -487,7 +487,8 @@ public class AdtServiceImpl extends BaseOpenmrsService implements AdtService {
 	 */
 	@Override
 	public boolean isSuitableVisitIgnoringTime(Visit visit, Location location, Date when) {
-		if (OpenmrsUtil.compare(when, GeneralUtils.startOfDay(GeneralUtils.dateOrNow(visit.getStartDatetime()))) < 0) {
+		if (OpenmrsUtil.compare(when,
+		    GeneralUtils.startOfDay(GeneralUtils.getCurrentDateIfNull(visit.getStartDatetime()))) < 0) {
 			return false;
 		}
 		if (visit.getStopDatetime() != null

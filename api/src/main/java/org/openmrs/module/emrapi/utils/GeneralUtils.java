@@ -325,14 +325,6 @@ public class GeneralUtils {
 	}
 	
 	/**
-	 * @param date a date, or null
-	 * @return the given date, or the current date and time if it is null
-	 */
-	public static Date dateOrNow(Date date) {
-		return date != null ? date : new Date();
-	}
-	
-	/**
 	 * @return the first moment of the date's day in the JVM's time zone, at the earlier of two
 	 *         midnights when the clocks went back across midnight
 	 */
@@ -357,7 +349,10 @@ public class GeneralUtils {
 		return Date.from(toZonedDateTime(date).with(LocalTime.of(23,59,59,999_000_000)).toInstant());
 	}
 	
-	private static ZonedDateTime toZonedDateTime(Date date) {
+	/**
+	 * @return the date as a date and time in the JVM's time zone
+	 */
+	public static ZonedDateTime toZonedDateTime(Date date) {
 		return ZonedDateTime.ofInstant(Instant.ofEpochMilli(date.getTime()), ZoneId.systemDefault());
 	}
 }

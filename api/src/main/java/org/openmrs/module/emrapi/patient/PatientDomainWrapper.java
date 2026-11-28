@@ -33,9 +33,7 @@ import org.openmrs.module.emrapi.visit.VisitDomainWrapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 
-import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -139,7 +137,8 @@ public class PatientDomainWrapper implements DomainWrapper {
 		}
 		
 		Date endDate = patient.isDead() ? patient.getDeathDate() : new Date();
-		return monthsBetween(toLocalDateTime(patient.getBirthdate()), toLocalDateTime(GeneralUtils.dateOrNow(endDate)));
+		return monthsBetween(GeneralUtils.toZonedDateTime(patient.getBirthdate()).toLocalDateTime(),
+		    GeneralUtils.toZonedDateTime(GeneralUtils.getCurrentDateIfNull(endDate)).toLocalDateTime());
 	}
 	
 	public Integer getAgeInDays() {
@@ -149,12 +148,8 @@ public class PatientDomainWrapper implements DomainWrapper {
 		}
 		
 		Date endDate = patient.isDead() ? patient.getDeathDate() : new Date();
-		return Math.toIntExact(ChronoUnit.DAYS.between(toLocalDateTime(patient.getBirthdate()),
-		    toLocalDateTime(GeneralUtils.dateOrNow(endDate))));
-	}
-	
-	private static LocalDateTime toLocalDateTime(Date date) {
-		return LocalDateTime.ofInstant(Instant.ofEpochMilli(date.getTime()), ZoneId.systemDefault());
+		return Math.toIntExact(ChronoUnit.DAYS.between(GeneralUtils.toZonedDateTime(patient.getBirthdate()),
+		    GeneralUtils.toZonedDateTime(GeneralUtils.getCurrentDateIfNull(endDate))));
 	}
 	
 	/**

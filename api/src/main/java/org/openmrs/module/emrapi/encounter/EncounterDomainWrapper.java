@@ -47,8 +47,8 @@ public class EncounterDomainWrapper implements DomainWrapper {
 		
 		@Override
 		public int compare(Encounter encounter, Encounter encounter2) {
-			return Long.compare(GeneralUtils.dateOrNow(encounter.getEncounterDatetime()).getTime(),
-			    GeneralUtils.dateOrNow(encounter2.getEncounterDatetime()).getTime());
+			return Long.compare(GeneralUtils.getCurrentDateIfNull(encounter.getEncounterDatetime()).getTime(),
+			    GeneralUtils.getCurrentDateIfNull(encounter2.getEncounterDatetime()).getTime());
 		}
 	};
 	
@@ -188,9 +188,10 @@ public class EncounterDomainWrapper implements DomainWrapper {
 		// otherwise, properly set the time component
 		else {
 			
-			Date encounterDate = GeneralUtils.midnightOf(GeneralUtils.dateOrNow(encounter.getEncounterDatetime()));
+			Date encounterDate = GeneralUtils
+			        .midnightOf(GeneralUtils.getCurrentDateIfNull(encounter.getEncounterDatetime()));
 			Date currentDate = GeneralUtils.midnightOf(new Date());
-			Date visitStartDate = GeneralUtils.midnightOf(GeneralUtils.dateOrNow(visit.getStartDatetime()));
+			Date visitStartDate = GeneralUtils.midnightOf(GeneralUtils.getCurrentDateIfNull(visit.getStartDatetime()));
 			Date visitStopDate = visit.getStopDatetime() != null ? GeneralUtils.midnightOf(visit.getStopDatetime()) : null;
 			
 			if (encounterDate.before(visitStartDate)) {
@@ -208,7 +209,7 @@ public class EncounterDomainWrapper implements DomainWrapper {
 			
 			// otherwise, consider a retrospective encounter, and so we want an encounter date to have no time component, EXCEPT
 			// if this encounter is on the first day of the visit, the encounter datetime cannot be before the visit start time
-			else if (encounterDate.before(GeneralUtils.dateOrNow(visit.getStartDatetime()))) {
+			else if (encounterDate.before(GeneralUtils.getCurrentDateIfNull(visit.getStartDatetime()))) {
 				setEncounterDatetimeAndPropagateToObs(encounter, visit.getStartDatetime());
 			}
 			
