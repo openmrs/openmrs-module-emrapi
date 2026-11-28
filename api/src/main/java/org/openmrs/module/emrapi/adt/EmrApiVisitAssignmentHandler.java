@@ -11,7 +11,6 @@ package org.openmrs.module.emrapi.adt;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.time.DateUtils;
-import org.joda.time.DateTime;
 import org.openmrs.Encounter;
 import org.openmrs.Order;
 import org.openmrs.Patient;
@@ -25,6 +24,7 @@ import org.openmrs.api.handler.BaseEncounterVisitHandler;
 import org.openmrs.api.handler.EncounterVisitHandler;
 import org.openmrs.module.emrapi.EmrApiConstants;
 import org.openmrs.module.emrapi.EmrApiProperties;
+import org.openmrs.module.emrapi.utils.GeneralUtils;
 import org.openmrs.util.OpenmrsUtil;
 
 import java.util.Collections;
@@ -107,8 +107,8 @@ public class EmrApiVisitAssignmentHandler extends BaseEncounterVisitHandler impl
 		List<Patient> patient = Collections.singletonList(encounter.getPatient());
 		
 		// visits that have started by end of day on the encounter date
-		List<Visit> candidates = visitService.getVisits(null, patient, null, null, null,
-		    new DateTime(when).withTime(23, 59, 59, 999).toDate(), null, null, null, true, false);
+		List<Visit> candidates = visitService.getVisits(null, patient, null, null, null, GeneralUtils.endOfDay(when), null,
+		    null, null, true, false);
 		
 		if (candidates != null) {
 			for (Visit candidate : candidates) {

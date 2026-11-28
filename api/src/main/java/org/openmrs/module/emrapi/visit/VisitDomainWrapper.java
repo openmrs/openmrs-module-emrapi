@@ -12,9 +12,6 @@ package org.openmrs.module.emrapi.visit;
 import org.apache.commons.collections.Predicate;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
-import org.joda.time.DateMidnight;
-import org.joda.time.DateTime;
-import org.joda.time.Minutes;
 import org.openmrs.Encounter;
 import org.openmrs.EncounterType;
 import org.openmrs.Location;
@@ -35,10 +32,13 @@ import org.openmrs.module.emrapi.disposition.DispositionService;
 import org.openmrs.module.emrapi.disposition.DispositionType;
 import org.openmrs.module.emrapi.domainwrapper.DomainWrapper;
 import org.openmrs.module.emrapi.encounter.EncounterDomainWrapper;
+import org.openmrs.module.emrapi.utils.GeneralUtils;
 import org.openmrs.util.OpenmrsUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
@@ -551,8 +551,7 @@ public class VisitDomainWrapper implements DomainWrapper {
 		if (!isAdmitted() || getAdmissionEncounter() == null) {
 			return null;
 		} else {
-			return Minutes.minutesBetween(new DateTime(getAdmissionEncounter().getEncounterDatetime()), new DateTime())
-			        .getMinutes();
+			return minutesUntilNow(getAdmissionEncounter().getEncounterDatetime());
 		}
 	}
 	
@@ -576,10 +575,15 @@ public class VisitDomainWrapper implements DomainWrapper {
 				} else if (!ward.equals(encounter.getLocation())) {
 					break;
 				}
-				time = Minutes.minutesBetween(new DateTime(encounter.getEncounterDatetime()), new DateTime()).getMinutes();
+				time = minutesUntilNow(encounter.getEncounterDatetime());
 			}
 		}
 		return time;
+	}
+	
+	private static int minutesUntilNow(Date date) {
+		return Math.toIntExact(
+		    ChronoUnit.MINUTES.between(Instant.ofEpochMilli(GeneralUtils.dateOrNow(date).getTime()), Instant.now()));
 	}
 	
 	public Date getStartDatetime() {
@@ -591,11 +595,11 @@ public class VisitDomainWrapper implements DomainWrapper {
 	}
 	
 	public Date getStartDate() {
-		return visit.getStartDatetime() != null ? new DateMidnight(visit.getStartDatetime()).toDate() : null;
+		return visit.getStartDatetime() != null ? GeneralUtils.midnightOf(visit.getStartDatetime()) : null;
 	}
 	
 	public Date getStopDate() {
-		return visit.getStopDatetime() != null ? new DateMidnight(visit.getStopDatetime()).toDate() : null;
+		return visit.getStopDatetime() != null ? GeneralUtils.midnightOf(visit.getStopDatetime()) : null;
 	}
 	
 	/**
