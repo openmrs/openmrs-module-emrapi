@@ -229,6 +229,32 @@ public class PatientDomainWrapperTest {
 	}
 	
 	@Test
+	public void shouldCountAMonthThatEndsOnTheLastDayOfAShorterMonth() {
+		patient.setDead(true);
+		
+		Calendar cal = Calendar.getInstance();
+		cal.set(2023, Calendar.JANUARY, 31, 10, 0, 0);
+		patient.setBirthdate(cal.getTime());
+		
+		cal.set(2023, Calendar.FEBRUARY, 28, 10, 0, 0);
+		patient.setDeathDate(cal.getTime());
+		
+		assertThat(patientDomainWrapper.getAgeInMonths(), is(1));
+	}
+	
+	@Test
+	public void shouldCountTheAgeOfADeadPatientWithoutADeathDateUntilNow() {
+		patient.setDead(true);
+		
+		Calendar cal = Calendar.getInstance();
+		cal.add(Calendar.DAY_OF_MONTH, -3);
+		cal.add(Calendar.HOUR_OF_DAY, -1);
+		patient.setBirthdate(cal.getTime());
+		
+		assertThat(patientDomainWrapper.getAgeInDays(), is(3));
+	}
+	
+	@Test
 	public void shouldReturnExtraPatientIdentifiers() {
 		
 		PatientIdentifierType pit1 = new PatientIdentifierType();

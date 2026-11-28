@@ -25,8 +25,10 @@ import org.openmrs.api.context.Context;
 import org.openmrs.module.emrapi.EmrApiConstants;
 import org.openmrs.util.OpenmrsConstants;
 
+import java.time.Instant;
 import java.util.Date;
 import java.util.List;
+import java.util.TimeZone;
 
 import static org.hamcrest.core.Is.is;
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -44,6 +46,40 @@ public class GeneralUtilsTest {
 	@AfterEach
 	public void tearDown() {
 		mockedContext.close();
+	}
+	
+	@Test
+	public void startOfDay_shouldTakeTheEarlierMidnightWhenTheClocksWentBackAcrossIt() {
+		// in Havana the clocks went back from 01:00 to 00:00 on 2003-10-26, so that day's midnight came at
+		// 04:00 and again at 05:00 UTC
+		inTimeZone("America/Havana", () -> {
+			Date afterTheChange = Date.from(Instant.parse("2003-10-26T05:30:00Z"));
+			assertThat(GeneralUtils.startOfDay(afterTheChange), is(Date.from(Instant.parse("2003-10-26T04:00:00Z"))));
+			assertThat(GeneralUtils.midnightOf(afterTheChange), is(Date.from(Instant.parse("2003-10-26T05:00:00Z"))));
+		});
+	}
+	
+	@Test
+	public void endOfDay_shouldKeepTheOffsetOfTheDateWhenTheEndOfItsDayCameTwice() {
+		// in Santiago the clocks went back from 00:00 to 23:00 on 2019-04-07, so 23:59:59.999 on April 6
+		// came at 02:59:59.999 and again at 03:59:59.999 UTC
+		inTimeZone("America/Santiago", () -> {
+			assertThat(GeneralUtils.endOfDay(Date.from(Instant.parse("2019-04-07T02:30:00Z"))),
+			    is(Date.from(Instant.parse("2019-04-07T02:59:59.999Z"))));
+			assertThat(GeneralUtils.endOfDay(Date.from(Instant.parse("2019-04-07T03:30:00Z"))),
+			    is(Date.from(Instant.parse("2019-04-07T03:59:59.999Z"))));
+		});
+	}
+	
+	private static void inTimeZone(String zone, Runnable test) {
+		TimeZone saved = TimeZone.getDefault();
+		TimeZone.setDefault(TimeZone.getTimeZone(zone));
+		try {
+			test.run();
+		}
+		finally {
+			TimeZone.setDefault(saved);
+		}
 	}
 	
 	@Test

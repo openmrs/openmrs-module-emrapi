@@ -10,7 +10,6 @@
 package org.openmrs.module.emrapi.adt;
 
 import org.apache.commons.lang3.BooleanUtils;
-import org.joda.time.DateTime;
 import org.openmrs.Concept;
 import org.openmrs.Encounter;
 import org.openmrs.EncounterRole;
@@ -48,6 +47,7 @@ import org.openmrs.module.emrapi.domainwrapper.DomainWrapperFactory;
 import org.openmrs.module.emrapi.merge.PatientMergeAction;
 import org.openmrs.module.emrapi.merge.VisitMergeAction;
 import org.openmrs.module.emrapi.patient.PatientDomainWrapper;
+import org.openmrs.module.emrapi.utils.GeneralUtils;
 import org.openmrs.module.emrapi.visit.VisitDomainWrapper;
 import org.openmrs.serialization.SerializationException;
 import org.openmrs.util.OpenmrsUtil;
@@ -487,11 +487,12 @@ public class AdtServiceImpl extends BaseOpenmrsService implements AdtService {
 	 */
 	@Override
 	public boolean isSuitableVisitIgnoringTime(Visit visit, Location location, Date when) {
-		if (OpenmrsUtil.compare(when, new DateTime(visit.getStartDatetime()).withTimeAtStartOfDay().toDate()) < 0) {
+		if (OpenmrsUtil.compare(when,
+		    GeneralUtils.startOfDay(GeneralUtils.getCurrentDateIfNull(visit.getStartDatetime()))) < 0) {
 			return false;
 		}
-		if (visit.getStopDatetime() != null && OpenmrsUtil.compareWithNullAsLatest(when,
-		    new DateTime(visit.getStopDatetime()).withTime(23, 59, 59, 999).toDate()) > 0) {
+		if (visit.getStopDatetime() != null
+		        && OpenmrsUtil.compareWithNullAsLatest(when, GeneralUtils.endOfDay(visit.getStopDatetime())) > 0) {
 			return false;
 		}
 		return isSameOrAncestor(visit.getLocation(), location);

@@ -28,6 +28,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Method;
+import java.time.Instant;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -317,5 +322,37 @@ public class GeneralUtils {
 		} else {
 			return getMedicalRecordLocationAssociatedWith(location.getParentLocation());
 		}
+	}
+	
+	/**
+	 * @return the first moment of the date's day in the JVM's time zone, at the earlier of two
+	 *         midnights when the clocks went back across midnight
+	 */
+	public static Date startOfDay(Date date) {
+		ZonedDateTime zoned = toZonedDateTime(date);
+		return Date.from(zoned.toLocalDate().atStartOfDay(zoned.getZone()).toInstant());
+	}
+	
+	/**
+	 * @return midnight at the start of the date's day in the JVM's time zone, keeping the date's own
+	 *         offset when midnight came twice
+	 */
+	public static Date midnightOf(Date date) {
+		return Date.from(toZonedDateTime(date).truncatedTo(ChronoUnit.DAYS).toInstant());
+	}
+	
+	/**
+	 * @return 23:59:59.999 on the date's day in the JVM's time zone, keeping the date's own offset when
+	 *         that time came twice
+	 */
+	public static Date endOfDay(Date date) {
+		return Date.from(toZonedDateTime(date).with(LocalTime.of(23,59,59,999_000_000)).toInstant());
+	}
+	
+	/**
+	 * @return the date as a date and time in the JVM's time zone
+	 */
+	public static ZonedDateTime toZonedDateTime(Date date) {
+		return ZonedDateTime.ofInstant(Instant.ofEpochMilli(date.getTime()), ZoneId.systemDefault());
 	}
 }

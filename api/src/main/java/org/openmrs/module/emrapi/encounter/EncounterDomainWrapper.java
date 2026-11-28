@@ -10,9 +10,6 @@
 package org.openmrs.module.emrapi.encounter;
 
 import org.apache.commons.collections.Predicate;
-import org.joda.time.DateMidnight;
-import org.joda.time.DateTime;
-import org.joda.time.DateTimeComparator;
 import org.openmrs.Encounter;
 import org.openmrs.EncounterProvider;
 import org.openmrs.EncounterRole;
@@ -25,6 +22,7 @@ import org.openmrs.Visit;
 import org.openmrs.module.emrapi.adt.exception.EncounterDateAfterVisitStopDateException;
 import org.openmrs.module.emrapi.adt.exception.EncounterDateBeforeVisitStartDateException;
 import org.openmrs.module.emrapi.domainwrapper.DomainWrapper;
+import org.openmrs.module.emrapi.utils.GeneralUtils;
 import org.openmrs.module.emrapi.visit.VisitDomainWrapper;
 import org.openmrs.util.OpenmrsUtil;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,8 +47,8 @@ public class EncounterDomainWrapper implements DomainWrapper {
 		
 		@Override
 		public int compare(Encounter encounter, Encounter encounter2) {
-			return DateTimeComparator.getInstance().compare(encounter.getEncounterDatetime(),
-			    encounter2.getEncounterDatetime());
+			return Long.compare(GeneralUtils.getCurrentDateIfNull(encounter.getEncounterDatetime()).getTime(),
+			    GeneralUtils.getCurrentDateIfNull(encounter2.getEncounterDatetime()).getTime());
 		}
 	};
 	
@@ -190,16 +188,17 @@ public class EncounterDomainWrapper implements DomainWrapper {
 		// otherwise, properly set the time component
 		else {
 			
-			DateMidnight encounterDate = new DateMidnight(encounter.getEncounterDatetime());
-			DateMidnight currentDate = new DateMidnight();
-			DateMidnight visitStartDate = new DateMidnight(visit.getStartDatetime());
-			DateMidnight visitStopDate = visit.getStopDatetime() != null ? new DateMidnight(visit.getStopDatetime()) : null;
+			Date encounterDate = GeneralUtils
+			        .midnightOf(GeneralUtils.getCurrentDateIfNull(encounter.getEncounterDatetime()));
+			Date currentDate = GeneralUtils.midnightOf(new Date());
+			Date visitStartDate = GeneralUtils.midnightOf(GeneralUtils.getCurrentDateIfNull(visit.getStartDatetime()));
+			Date visitStopDate = visit.getStopDatetime() != null ? GeneralUtils.midnightOf(visit.getStopDatetime()) : null;
 			
-			if (encounterDate.isBefore(visitStartDate)) {
+			if (encounterDate.before(visitStartDate)) {
 				throw new EncounterDateBeforeVisitStartDateException();
 			}
 			
-			if (visitStopDate != null && encounterDate.isAfter(visitStopDate)) {
+			if (visitStopDate != null && encounterDate.after(visitStopDate)) {
 				throw new EncounterDateAfterVisitStopDateException();
 			}
 			
@@ -210,7 +209,7 @@ public class EncounterDomainWrapper implements DomainWrapper {
 			
 			// otherwise, consider a retrospective encounter, and so we want an encounter date to have no time component, EXCEPT
 			// if this encounter is on the first day of the visit, the encounter datetime cannot be before the visit start time
-			else if (encounterDate.isBefore(new DateTime(visit.getStartDatetime()))) {
+			else if (encounterDate.before(GeneralUtils.getCurrentDateIfNull(visit.getStartDatetime()))) {
 				setEncounterDatetimeAndPropagateToObs(encounter, visit.getStartDatetime());
 			}
 			
@@ -283,6 +282,6 @@ public class EncounterDomainWrapper implements DomainWrapper {
 	}
 	
 	private boolean dateHasTimeComponent(Date date) {
-		return date != null && !new DateTime(date).equals(new DateMidnight(date));
+		return date != null && date.getTime() != GeneralUtils.midnightOf(date).getTime();
 	}
 }

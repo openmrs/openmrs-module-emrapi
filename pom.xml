@@ -46,6 +46,7 @@
         <maven.compiler.proc>full</maven.compiler.proc>
         <legacyuiVersion>3.0.0-SNAPSHOT</legacyuiVersion>
         <lombokVersion>1.18.38</lombokVersion>
+        <jodaTimeVersion>2.15.0</jodaTimeVersion>
         <openmrsTestutilsVersion>1.8.0</openmrsTestutilsVersion>
         <metadatamappingVersion>3.0.0-SNAPSHOT</metadatamappingVersion>
         <metadatasharingVersion>1.9.0</metadatasharingVersion>
@@ -80,13 +81,6 @@
         </dependency>
 
         <dependency>
-            <groupId>org.codehaus.groovy</groupId>
-            <artifactId>groovy-all</artifactId>
-            <scope>provided</scope>
-            <type>jar</type>
-        </dependency>
-
-        <dependency>
             <groupId>org.openmrs.contrib</groupId>
             <artifactId>testutils</artifactId>
             <version>${openmrsTestutilsVersion}</version>
@@ -106,10 +100,12 @@
             <scope>provided</scope>
         </dependency>
 
+        <!-- only the tests still use Joda-Time, which core no longer provides -->
         <dependency>
             <groupId>joda-time</groupId>
             <artifactId>joda-time</artifactId>
-            <scope>provided</scope>
+            <version>${jodaTimeVersion}</version>
+            <scope>test</scope>
         </dependency>
 
         <dependency>

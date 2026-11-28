@@ -9,9 +9,6 @@
  */
 package org.openmrs.module.emrapi.patient;
 
-import org.joda.time.DateTime;
-import org.joda.time.Days;
-import org.joda.time.Months;
 import org.openmrs.Encounter;
 import org.openmrs.Location;
 import org.openmrs.Patient;
@@ -31,10 +28,13 @@ import org.openmrs.module.emrapi.diagnosis.Diagnosis;
 import org.openmrs.module.emrapi.diagnosis.DiagnosisService;
 import org.openmrs.module.emrapi.domainwrapper.DomainWrapper;
 import org.openmrs.module.emrapi.domainwrapper.DomainWrapperFactory;
+import org.openmrs.module.emrapi.utils.GeneralUtils;
 import org.openmrs.module.emrapi.visit.VisitDomainWrapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
@@ -137,7 +137,8 @@ public class PatientDomainWrapper implements DomainWrapper {
 		}
 		
 		Date endDate = patient.isDead() ? patient.getDeathDate() : new Date();
-		return Months.monthsBetween(new DateTime(patient.getBirthdate()), new DateTime(endDate)).getMonths();
+		return monthsBetween(GeneralUtils.toZonedDateTime(patient.getBirthdate()).toLocalDateTime(),
+		    GeneralUtils.toZonedDateTime(GeneralUtils.getCurrentDateIfNull(endDate)).toLocalDateTime());
 	}
 	
 	public Integer getAgeInDays() {
@@ -147,7 +148,27 @@ public class PatientDomainWrapper implements DomainWrapper {
 		}
 		
 		Date endDate = patient.isDead() ? patient.getDeathDate() : new Date();
-		return Days.daysBetween(new DateTime(patient.getBirthdate()), new DateTime(endDate)).getDays();
+		return Math.toIntExact(ChronoUnit.DAYS.between(GeneralUtils.toZonedDateTime(patient.getBirthdate()),
+		    GeneralUtils.toZonedDateTime(GeneralUtils.getCurrentDateIfNull(endDate))));
+	}
+	
+	/**
+	 * Counts whole months as Joda-Time did: a month that ends on the last day of a month is whole even
+	 * when it started on a later day of the month, so January 31 to February 28 is one month.
+	 */
+	static int monthsBetween(LocalDateTime start, LocalDateTime end) {
+		if (end.isBefore(start)) {
+			return -monthsBetween(end, start);
+		}
+		long months = (end.getYear() - start.getYear()) * 12L + end.getMonthValue() - start.getMonthValue();
+		if (end.getDayOfMonth() == end.toLocalDate().lengthOfMonth() && start.getDayOfMonth() > end.getDayOfMonth()) {
+			start = start.withDayOfMonth(end.getDayOfMonth());
+		}
+		if (end.getDayOfMonth() < start.getDayOfMonth()
+		        || end.getDayOfMonth() == start.getDayOfMonth() && end.toLocalTime().isBefore(start.toLocalTime())) {
+			months--;
+		}
+		return Math.toIntExact(months);
 	}
 	
 	public Boolean getBirthdateEstimated() {

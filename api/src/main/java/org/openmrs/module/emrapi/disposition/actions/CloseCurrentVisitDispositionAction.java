@@ -9,11 +9,11 @@
  */
 package org.openmrs.module.emrapi.disposition.actions;
 
-import org.joda.time.DateMidnight;
 import org.openmrs.Obs;
 import org.openmrs.api.VisitService;
 import org.openmrs.module.emrapi.adt.AdtService;
 import org.openmrs.module.emrapi.encounter.EncounterDomainWrapper;
+import org.openmrs.module.emrapi.utils.GeneralUtils;
 import org.openmrs.module.emrapi.visit.VisitDomainWrapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -50,8 +50,8 @@ public class CloseCurrentVisitDispositionAction implements DispositionAction {
 		if (visitDomainWrapper.isActive()) {
 			Date mostRecentEncounterDatetime = visitDomainWrapper.getMostRecentEncounter().getEncounterDatetime();
 			
-			if (!new DateMidnight(mostRecentEncounterDatetime)
-			        .isAfter(new DateMidnight(encounterDomainWrapper.getEncounterDatetime()))) {
+			if (!GeneralUtils.midnightOf(GeneralUtils.getCurrentDateIfNull(mostRecentEncounterDatetime)).after(
+			    GeneralUtils.midnightOf(GeneralUtils.getCurrentDateIfNull(encounterDomainWrapper.getEncounterDatetime())))) {
 				visitDomainWrapper.closeOnLastEncounterDatetime();
 				visitService.saveVisit(visitDomainWrapper.getVisit());
 			}
