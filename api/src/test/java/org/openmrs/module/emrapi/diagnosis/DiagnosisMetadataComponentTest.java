@@ -31,26 +31,26 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class DiagnosisMetadataComponentTest extends BaseModuleContextSensitiveTest {
-
+	
 	@Autowired
 	ConceptService conceptService;
-
+	
 	@Autowired
 	EncounterService encounterService;
-
+	
 	@Autowired
 	ObsService obsService;
-
+	
 	@Autowired
 	EmrApiProperties emrApiProperties;
-
+	
 	DiagnosisMetadata dmd;
-
+	
 	@BeforeEach
 	public void setUp() {
 		dmd = ContextSensitiveMetadataTestUtils.setupDiagnosisMetadata(conceptService, emrApiProperties);
 	}
-
+	
 	@Test
 	public void buildDiagnosisObsGroup_shouldPersistPreviousVersionOfReplacedMembers() {
 		Encounter encounter = encounterService.getEncounter(3);
@@ -63,7 +63,7 @@ public class DiagnosisMetadataComponentTest extends BaseModuleContextSensitiveTe
 		Integer oldCertaintyId = member(group, dmd.getDiagnosisCertaintyConcept(), false).getObsId();
 		Integer orderId = member(group, dmd.getDiagnosisOrderConcept(), false).getObsId();
 		flushAndClear();
-
+		
 		// edit the saved diagnosis: only the certainty changes
 		group = obsService.getObs(groupId);
 		diagnosis.setExistingObs(group);
@@ -71,7 +71,7 @@ public class DiagnosisMetadataComponentTest extends BaseModuleContextSensitiveTe
 		dmd.buildDiagnosisObsGroup(diagnosis);
 		encounterService.saveEncounter(group.getEncounter());
 		flushAndClear();
-
+		
 		group = obsService.getObs(groupId);
 		assertFalse(group.getVoided());
 		Obs oldCertainty = obsService.getObs(oldCertaintyId);
@@ -81,17 +81,17 @@ public class DiagnosisMetadataComponentTest extends BaseModuleContextSensitiveTe
 		assertThat(newCertainty.getValueCoded(), is(dmd.getConceptFor(Diagnosis.Certainty.CONFIRMED)));
 		assertNotNull(newCertainty.getPreviousVersion());
 		assertThat(newCertainty.getPreviousVersion().getObsId(), is(oldCertaintyId));
-
+		
 		Obs order = member(group, dmd.getDiagnosisOrderConcept(), false);
 		assertThat(order.getObsId(), is(orderId));
 		assertNull(order.getPreviousVersion());
 	}
-
+	
 	private void flushAndClear() {
 		Context.flushSession();
 		Context.clearSession();
 	}
-
+	
 	private Obs member(Obs group, Concept concept, boolean voided) {
 		Obs found = null;
 		for (Obs candidate : group.getGroupMembers(true)) {

@@ -124,7 +124,8 @@ public abstract class ConceptSetDescriptor {
 	}
 	
 	/**
-	 * @param previousVersion the voided member that the new member replaces, or null if it replaces nothing
+	 * @param previousVersion the voided member that the new member replaces, or null if it replaces
+	 *            nothing
 	 */
 	private void addToObsGroup(Obs obsGroup, Obs member, Obs previousVersion) {
 		member.setPreviousVersion(previousVersion);
