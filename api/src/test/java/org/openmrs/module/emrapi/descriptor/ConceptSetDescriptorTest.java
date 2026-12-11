@@ -13,10 +13,15 @@ import org.hamcrest.core.IsNull;
 import org.junit.Before;
 import org.junit.Test;
 import org.openmrs.Concept;
+import org.openmrs.Obs;
 import org.openmrs.api.ConceptService;
+import org.openmrs.module.emrapi.diagnosis.CodedOrFreeTextAnswer;
 
 import static org.hamcrest.core.Is.is;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThat;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -84,6 +89,111 @@ public class ConceptSetDescriptorTest {
 		
 		assertThat(conceptSetDescriptorImpl.getSetConcept(), is(setConcept));
 		assertThat(conceptSetDescriptorImpl.getFirstMemberConcept(), IsNull.nullValue());
+	}
+	
+	@Test
+	public void setCodedMember_shouldSetPreviousVersionWhenReplacingAMember() {
+		Concept oldAnswer = new Concept();
+		Concept newAnswer = new Concept();
+		Obs group = groupWith(codedObs(firstMemberConcept, oldAnswer));
+		Obs oldMember = group.getGroupMembers().iterator().next();
+		
+		new ConceptSetDescriptorImpl().setCodedMember(group, firstMemberConcept, newAnswer, null);
+		
+		assertTrue(oldMember.getVoided());
+		Obs newMember = activeMember(group, firstMemberConcept);
+		assertThat(newMember.getValueCoded(), is(newAnswer));
+		assertThat(newMember.getPreviousVersion(), is(oldMember));
+	}
+	
+	@Test
+	public void setCodedMember_shouldNotTouchAMemberWhoseValueIsUnchanged() {
+		Concept answer = new Concept();
+		Obs group = groupWith(codedObs(firstMemberConcept, answer));
+		Obs member = group.getGroupMembers().iterator().next();
+		
+		new ConceptSetDescriptorImpl().setCodedMember(group, firstMemberConcept, answer, null);
+		
+		assertFalse(member.getVoided());
+		assertThat(group.getGroupMembers(true).size(), is(1));
+		assertNull(member.getPreviousVersion());
+	}
+	
+	@Test
+	public void setCodedMember_shouldNotSetPreviousVersionWhenAddingANewMember() {
+		Obs group = groupWith(codedObs(secondMemberConcept, new Concept()));
+		
+		new ConceptSetDescriptorImpl().setCodedMember(group, firstMemberConcept, new Concept(), null);
+		
+		assertNull(activeMember(group, firstMemberConcept).getPreviousVersion());
+	}
+	
+	@Test
+	public void setCodedMember_shouldVoidAnExistingMemberWhenTheNewAnswerIsNull() {
+		Obs group = groupWith(codedObs(firstMemberConcept, new Concept()));
+		Obs member = group.getGroupMembers().iterator().next();
+		
+		new ConceptSetDescriptorImpl().setCodedMember(group, firstMemberConcept, null, null);
+		
+		assertTrue(member.getVoided());
+		assertThat(group.getGroupMembers(false).size(), is(0));
+	}
+	
+	@Test
+	public void setCodedOrFreeTextMember_shouldSetPreviousVersionWhenReplacingAFreeTextMember() {
+		Obs oldMember = new Obs();
+		oldMember.setConcept(secondMemberConcept);
+		oldMember.setValueText("old text");
+		Obs group = groupWith(oldMember);
+		
+		new ConceptSetDescriptorImpl().setCodedOrFreeTextMember(group, new CodedOrFreeTextAnswer("new text"),
+		    firstMemberConcept, secondMemberConcept);
+		
+		assertTrue(oldMember.getVoided());
+		Obs newMember = activeMember(group, secondMemberConcept);
+		assertThat(newMember.getValueText(), is("new text"));
+		assertThat(newMember.getPreviousVersion(), is(oldMember));
+	}
+	
+	@Test
+	public void setCodedOrFreeTextMember_shouldSwitchFromCodedToFreeTextWithoutLinkingDifferentConcepts() {
+		Obs codedMember = codedObs(firstMemberConcept, new Concept());
+		Obs group = groupWith(codedMember);
+		
+		new ConceptSetDescriptorImpl().setCodedOrFreeTextMember(group, new CodedOrFreeTextAnswer("free text"),
+		    firstMemberConcept, secondMemberConcept);
+		
+		assertTrue(codedMember.getVoided());
+		Obs freeTextMember = activeMember(group, secondMemberConcept);
+		assertThat(freeTextMember.getValueText(), is("free text"));
+		assertNull(freeTextMember.getPreviousVersion());
+	}
+	
+	private Obs codedObs(Concept question, Concept answer) {
+		Obs obs = new Obs();
+		obs.setConcept(question);
+		obs.setValueCoded(answer);
+		return obs;
+	}
+	
+	private Obs groupWith(Obs... members) {
+		Obs group = new Obs();
+		group.setConcept(setConcept);
+		for (Obs member : members) {
+			group.addGroupMember(member);
+		}
+		return group;
+	}
+	
+	private Obs activeMember(Obs group, Concept concept) {
+		Obs found = null;
+		for (Obs member : group.getGroupMembers(false)) {
+			if (member.getConcept().equals(concept)) {
+				assertNull("more than one active member for the concept", found);
+				found = member;
+			}
+		}
+		return found;
 	}
 	
 	public class ConceptSetDescriptorImpl extends ConceptSetDescriptor {
