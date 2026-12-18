@@ -27,6 +27,7 @@ import org.openmrs.module.emrapi.test.MockMetadataTestUtil;
 import java.util.Locale;
 
 import static org.hamcrest.core.Is.is;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -148,6 +149,60 @@ public class DiagnosisMetadataTest {
 		    hasGroupMember(obs, dmd.getDiagnosisCertaintyConcept(), dmd.getConceptFor(Diagnosis.Certainty.PRESUMED), true));
 		assertTrue(hasGroupMember(obs, dmd.getNonCodedDiagnosisConcept(), oldNonCodedAnswer, true));
 		
+	}
+	
+	@Test
+	public void buildDiagnosisObsGroup_shouldSetPreviousVersionOnReplacedMembers() throws Exception {
+		EmrApiProperties emrApiProperties = mock(EmrApiProperties.class);
+		MockMetadataTestUtil.setupMockConceptService(conceptService, emrApiProperties);
+		MockMetadataTestUtil.setupDiagnosisMetadata(emrApiProperties, conceptService);
+		DiagnosisMetadata dmd = emrApiProperties.getDiagnosisMetadata();
+		
+		Diagnosis diagnosis = new Diagnosis(new CodedOrFreeTextAnswer("Free text"), Diagnosis.Order.SECONDARY);
+		diagnosis.setCertainty(Diagnosis.Certainty.PRESUMED);
+		Obs obs = dmd.buildDiagnosisObsGroup(diagnosis);
+		Obs oldOrder = findMember(obs, dmd.getDiagnosisOrderConcept(), false);
+		Obs oldCertainty = findMember(obs, dmd.getDiagnosisCertaintyConcept(), false);
+		Obs diagnosisValue = findMember(obs, dmd.getNonCodedDiagnosisConcept(), false);
+		
+		// change the order and certainty, keep the diagnosis itself
+		diagnosis.setExistingObs(obs);
+		diagnosis.setOrder(Diagnosis.Order.PRIMARY);
+		diagnosis.setCertainty(Diagnosis.Certainty.CONFIRMED);
+		obs = dmd.buildDiagnosisObsGroup(diagnosis);
+		
+		Obs newOrder = findMember(obs, dmd.getDiagnosisOrderConcept(), false);
+		Obs newCertainty = findMember(obs, dmd.getDiagnosisCertaintyConcept(), false);
+		assertThat(newOrder.getValueCoded(), is(dmd.getConceptFor(Diagnosis.Order.PRIMARY)));
+		assertThat(newOrder.getPreviousVersion(), is(oldOrder));
+		assertThat(newCertainty.getValueCoded(), is(dmd.getConceptFor(Diagnosis.Certainty.CONFIRMED)));
+		assertThat(newCertainty.getPreviousVersion(), is(oldCertainty));
+		
+		// the unchanged diagnosis value is left alone
+		assertThat(findMember(obs, dmd.getNonCodedDiagnosisConcept(), false), is(diagnosisValue));
+		assertNull(diagnosisValue.getPreviousVersion());
+		assertThat(obs.getGroupMembers(true).size(), is(5));
+	}
+	
+	@Test
+	public void buildDiagnosisObsGroup_shouldNotSetPreviousVersionOnANewObsGroup() throws Exception {
+		EmrApiProperties emrApiProperties = mock(EmrApiProperties.class);
+		MockMetadataTestUtil.setupMockConceptService(conceptService, emrApiProperties);
+		MockMetadataTestUtil.setupDiagnosisMetadata(emrApiProperties, conceptService);
+		
+		Diagnosis diagnosis = new Diagnosis(new CodedOrFreeTextAnswer("Free text"), Diagnosis.Order.PRIMARY);
+		diagnosis.setCertainty(Diagnosis.Certainty.PRESUMED);
+		Obs obs = emrApiProperties.getDiagnosisMetadata().buildDiagnosisObsGroup(diagnosis);
+		
+		assertNull(obs.getPreviousVersion());
+		for (Obs member : obs.getGroupMembers(true)) {
+			assertNull(member.getPreviousVersion());
+		}
+	}
+	
+	private Obs findMember(Obs obsGroup, Concept question, boolean isVoided) {
+		return obsGroup.getGroupMembers(true).stream()
+		        .filter(obs -> obs.getConcept().equals(question) && obs.isVoided() == isVoided).findFirst().orElse(null);
 	}
 	
 	private boolean hasGroupMember(Obs obsGroup, Concept question, Object answer, boolean isVoided) {

@@ -97,7 +97,7 @@ public abstract class ConceptSetDescriptor {
 			member.setVoidReason(getDefaultVoidReason());
 		}
 		if (needToCreate) {
-			addToObsGroup(obsGroup, buildObsFor(memberConcept, memberAnswer));
+			addToObsGroup(obsGroup, buildObsFor(memberConcept, memberAnswer), needToVoid ? member : null);
 		}
 	}
 	
@@ -111,7 +111,7 @@ public abstract class ConceptSetDescriptor {
 	
 	protected void setCodedMember(Obs obsGroup, Concept memberConcept, Concept memberAnswer, ConceptName specificAnswer) {
 		Obs member = findMember(obsGroup, memberConcept);
-		boolean needToVoid = member != null && (!memberAnswer.equals(member.getValueCoded())
+		boolean needToVoid = member != null && (!OpenmrsUtil.nullSafeEquals(memberAnswer, member.getValueCoded())
 		        || !OpenmrsUtil.nullSafeEquals(specificAnswer, member.getValueCodedName()));
 		boolean needToCreate = memberAnswer != null && (member == null || needToVoid);
 		if (needToVoid) {
@@ -119,11 +119,16 @@ public abstract class ConceptSetDescriptor {
 			member.setVoidReason(getDefaultVoidReason());
 		}
 		if (needToCreate) {
-			addToObsGroup(obsGroup, buildObsFor(memberConcept, memberAnswer, specificAnswer));
+			addToObsGroup(obsGroup, buildObsFor(memberConcept, memberAnswer, specificAnswer), needToVoid ? member : null);
 		}
 	}
 	
-	private void addToObsGroup(Obs obsGroup, Obs member) {
+	/**
+	 * @param previousVersion the voided member that the new member replaces, or null if it replaces
+	 *            nothing
+	 */
+	private void addToObsGroup(Obs obsGroup, Obs member, Obs previousVersion) {
+		member.setPreviousVersion(previousVersion);
 		member.setPerson(obsGroup.getPerson());
 		member.setObsDatetime(obsGroup.getObsDatetime());
 		member.setLocation(obsGroup.getLocation());
