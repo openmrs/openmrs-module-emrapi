@@ -229,7 +229,7 @@ public class VisitDomainWrapperComponentTest extends BaseModuleContextSensitiveT
 				int diagnosesCount = 1 + rand.nextInt(diagnosisInEncounter);
 				long lastTime = e.getEncounterDatetime().getTime();
 				for (int j = 0; j < diagnosesCount; j++) {
-					Obs obs = Obs.newInstance(diagnosisList.get(rand.nextInt(diagnosisList.size())));
+					Obs obs = copyDiagnosisObsGroup(diagnosisList.get(rand.nextInt(diagnosisList.size())));
 					obs.setObsDatetime(new Date(lastTime + Math.round(2 * hourInMilli * Math.random()))); // Obs in the encounter are recorded around 2 hours apart
 					e.addObs(obs);
 					lastTime = obs.getObsDatetime().getTime();
@@ -240,6 +240,41 @@ public class VisitDomainWrapperComponentTest extends BaseModuleContextSensitiveT
 		}
 		
 		return encounters;
+	}
+	
+	/**
+	 * Obs.newInstance does not copy the unsaved members of a group, it adds the same member obs to the
+	 * copy. So two copies of a sample in one encounter would share their members, and saving the
+	 * encounter fails. This copies each member too.
+	 *
+	 * @param sample an unsaved diagnosis obs group
+	 * @return a copy of the sample that shares no obs with it
+	 */
+	protected Obs copyDiagnosisObsGroup(Obs sample) {
+		Obs group = new Obs();
+		group.setConcept(sample.getConcept());
+		for (Obs member : sample.getGroupMembers()) {
+			group.addGroupMember(Obs.newInstance(member));
+		}
+		return group;
+	}
+	
+	@Test
+	public void copyDiagnosisObsGroup_shouldAllowTheSameSampleTwiceInOneEncounter() {
+		DiagnosisMetadata diagnosisMetadata = emrApiProperties.getDiagnosisMetadata();
+		Obs sample = createRandomDiagnosisObsGroups(1, 1, diagnosisMetadata).get(0);
+		Patient patient = testDataManager.randomPatient().birthdate("1970-03-15").save();
+		Encounter encounter = testDataManager.encounter().patient(patient).encounterDatetime(new Date())
+		        .encounterType(emrApiProperties.getVisitNoteEncounterType()).get();
+		encounter.addObs(copyDiagnosisObsGroup(sample));
+		encounter.addObs(copyDiagnosisObsGroup(sample));
+		
+		Context.getEncounterService().saveEncounter(encounter);
+		
+		List<Obs> groups = new ArrayList<Obs>(encounter.getObsAtTopLevel(false));
+		assertThat(groups.size(), is(2));
+		assertThat(groups.get(0).getGroupMembers().size(), is(sample.getGroupMembers().size()));
+		assertThat(groups.get(1).getGroupMembers().size(), is(sample.getGroupMembers().size()));
 	}
 	
 	public enum Implementation {
