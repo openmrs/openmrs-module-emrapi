@@ -176,6 +176,26 @@ The configuration needed to set this up would be to map 2 concepts as follows:
 * Service methods to leverage the other entities to enable saving/finding/retrieving encounters based on the EncounterTransaction construct
 * Logic for handling evolution of Orders through to OpenMRS 1.9
 
+### Complex Observations in Encounter Transactions
+
+When mapping observations for a `ConceptComplex` (`ObsMapper`), submitted observation values are converted into `ComplexData` on the `Obs` (`obs.setComplexData(...)`) instead of setting `valueComplex` or invoking `ComplexObsHandler.saveObs(...)` directly inside the mapper. Storage and `valueComplex` generation are delegated to OpenMRS Core's `ObsService.saveObs(...)` and the concept's configured `ComplexObsHandler`, which also preserves prior observation versions on edits according to OpenMRS Core's obs-edit semantics.
+
+**Supported `EncounterTransaction.Observation.value` payloads:**
+
+* `org.openmrs.obs.ComplexData` instances (passed through directly)
+* RFC 2397 data URIs (e.g. `data:image/png;base64,...`, `data:text/plain;base64,...`)
+* Plain strings / text values (wrapped as UTF-8 `InputStream` `ComplexData` with `text/plain` MIME type so core `TextHandler` and binary handlers persist them cleanly)
+* Structured maps/JSON objects with `title`/`filename`/`name`, `mimeType`/`contentType`, and `data`/`value`/`content` or `base64`
+* Binary or stream payloads (`byte[]`, `InputStream`, `Reader`, `char[]`, `java.awt.image.RenderedImage`)
+
+**Migration guidance for downstream clients and custom `ComplexObsHandler` implementations:**
+
+Previously, `ObsMapper` called `obs.setValueComplex(value.toString())` directly and invoked `handler.saveObs(obs)` inside the mapper. Downstream clients or custom `ComplexObsHandler` implementations (for example, reference-only URL handlers such as Bahmni's `ImageUrlHandler`/`VideoUrlHandler`, entity-ID handlers such as `LocationObsHandler`/`ProviderObsHandler`, or clients submitting pre-uploaded storage keys) that previously relied on `ObsMapper` pre-populating `obs.getValueComplex()` before `saveObs` must update so that:
+
+1. Custom `ComplexObsHandler.saveObs(Obs)` implementations read the submitted content from `obs.getComplexData().getData()` (handling `InputStream` and any domain types they accept) and set `obs.setValueComplex(...)` inside `saveObs(Obs)` themselves.
+2. Note that OpenMRS Core's `ObsService.saveObs(...)` only invokes `handler.saveObs(Obs)` when `obs.getComplexData()` and `obs.getComplexData().getData()` are non-null, so handlers and callers should pass a non-null payload via `EncounterTransaction.Observation.value` rather than relying on an empty/no-op `saveObs` with a pre-set `valueComplex`.
+3. Note on OpenMRS Core versions: editing an existing file-backed complex observation through `ObsService.saveObs` / `EncounterService.saveEncounter` requires OpenMRS Core >= `2.8.2` for `ObsServiceImpl` to save `ComplexData` on the cloned new `Obs` after `Obs.newInstance(obs)` (earlier `2.8.0`/`2.8.1` releases invoked `handleExistingObsWithComplexConcept` on the previous `Obs` before cloning); also note that Core's `ObsServiceImpl.voidExistingObs` calls `purgeComplexData` on the previous version before `EncounterServiceImpl.saveEncounter` reloads it when file-backed handlers purge prior files immediately.
+
 ## event
 
 * Basic interface and implementation for publishing events with the event module whenever a user views a patient
